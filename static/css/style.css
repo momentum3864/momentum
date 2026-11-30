@@ -864,3 +864,16 @@ body {
     padding: 8px 6px;
   }
 }
+
+
+/* 대기 화면 터치 활성화 */
+.idle-overlay {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 작품 재생 중에는 터치 차단 */
+.idle-overlay.hide {
+  pointer-events: none;
+}

@@ -329,7 +329,9 @@
     const statusEl = document.getElementById("status");
 
     let running = false;
+    let requestInProgress = false;
     let captionTimer = null;
+    let idleReturnTimer = null;
 
     // 상태 메시지를 표시하는 함수
     function setStatus(message, duration = 4000) {
@@ -387,6 +389,7 @@
     // 새로운 작품을 재생하기 전 화면을 초기화하는 함수
     function resetForPlay() {
       clearInterval(captionTimer);
+      clearTimeout(idleReturnTimer);
 
       caption.hidden = true;
       caption.classList.remove("show");
@@ -438,8 +441,23 @@
             doneTitle.hidden = false;
 
             startCaptions(messages);
-
             running = false;
+
+            if (!skipBurst) {
+              idleReturnTimer = setTimeout(() => {
+                clearInterval(captionTimer);
+                caption.hidden = true;
+                caption.classList.remove("show");
+                doneTitle.hidden = true;
+
+                // 캔버스의 작품을 지우고 대기 상태로 복귀
+                stage.resetToIdle();
+
+                idleOverlay.hidden = false;
+                idleOverlay.classList.remove("hide");
+                refreshMessages();
+              }, 1800000);
+            }
           },
         }
       );
@@ -572,6 +590,7 @@
       }
 
       running = true;
+      requestInProgress = false;
 
       try {
         const artworks = await api.getArtworks();
@@ -606,24 +625,38 @@
       }
     }
 
-    // 키보드로 축하 이벤트 실행
-    window.addEventListener("keydown", async (event) => {
+    // 웹 화면 실행 요청 함수
+    async function triggerWebCelebration() {
+      if (running || requestInProgress) {
+        return;
+      }
 
+      requestInProgress = true;
+
+      try {
+        await api.celebrate("web");
+        await pollTriggers();
+      } catch (error) {
+        requestInProgress = false;
+        setStatus(error.message);
+      }
+    }
+
+    // 화면 터치 또는 클릭으로 축하 이벤트 실행
+    document.body.addEventListener(
+      "pointerdown",
+      triggerWebCelebration
+    );
+
+    // 키보드로도 축하 이벤트 실행
+    window.addEventListener("keydown", (event) => {
       if (
         (event.code === "Space" || event.code === "Enter") &&
-        !running
+        !running &&
+        !requestInProgress
       ) {
         event.preventDefault();
-
-        try {
-          await api.celebrate("web");
-
-          // 실행 기록은 다음 폴링에서 감지
-          await pollTriggers();
-
-        } catch (error) {
-          setStatus(error.message);
-        }
+        triggerWebCelebration();
       }
     });
 

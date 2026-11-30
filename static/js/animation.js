@@ -450,6 +450,16 @@
       this.idleDots.length = targetCount;
     }
 
+    // 작품을 지우고 대기 화면으로 돌아가는 함수
+    resetToIdle() {
+      this.phase = "idle";
+      this.particles = [];
+      this.shape = null;
+      this.highlight = -1;
+      this.onComplete = null;
+      this.completed = false;
+    }
+
     /*
      * 작품 재생
      *
@@ -964,3 +974,4 @@
   M.Stage = Stage;
 
 })();
+
