@@ -190,12 +190,7 @@
       return;
     }
 
-    try {
-      nameInput.value =
-        localStorage.getItem("momentum:name") || "";
-    } catch (storageError) {
-      nameInput.value = "";
-    }
+    
 
     contentInput.addEventListener("input", () => {
       count.textContent = contentInput.value.length;
@@ -232,11 +227,7 @@
       try {
         await api.createMessage(name, content);
 
-        try {
-          localStorage.setItem("momentum:name", name);
-        } catch (storageError) {
-          // 이름 저장 실패는 메시지 등록에 영향 없음
-        }
+        
 
         contentInput.value = "";
         count.textContent = "0";
