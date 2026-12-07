@@ -13,7 +13,6 @@
   // API
   // =====================================================
 
-  // Flask 서버에 요청을 보내고 응답을 처리하는 함수
   async function request(method, url, body) {
     const options = {
       method,
@@ -48,55 +47,41 @@
   }
 
   const api = {
-
-    // 전체 메시지 조회
     getMessages: () =>
       request("GET", "/api/messages").then(
         (data) => data.messages || []
       ),
 
-    // 메시지 등록
     createMessage: (name, content) =>
       request("POST", "/api/messages", {
         name,
         content,
       }),
 
-    // 메시지 수정
     updateMessage: (id, name, content) =>
       request("PUT", `/api/messages/${id}`, {
         name,
         content,
       }),
 
-    // 메시지 삭제
     deleteMessage: (id) =>
       request("DELETE", `/api/messages/${id}`),
 
-    // 전체 작품 조회
     getArtworks: () =>
       request("GET", "/api/artworks").then(
         (data) => data.artworks || []
       ),
 
-    // 전체 버튼 실행 기록 조회
     getTriggers: () =>
       request("GET", "/api/triggers").then(
         (data) => data.events || []
       ),
 
-    /*
-     * 축하 이벤트 실행
-     *
-     * 실제 작품 생성과 실행 기록 저장은
-     * Flask의 POST /api/triggers가 담당한다.
-     *
-     * artwork.py의 execute_celebration(source)가
-     * 내부에서 작품 저장과 실행 기록 저장을 처리한다.
-     */
-    celebrate: (source = "web") =>
+    // 작품 모양까지 서버에 전달
+    celebrate: (source = "web", shape = "tree") =>
       request("POST", "/api/triggers", {
         source,
+        shape,
       }),
   };
 
@@ -106,25 +91,20 @@
   // 공통 유틸리티
   // =====================================================
 
-  // 데이터의 ID를 가져오는 함수
   const idOf = (item) => Number(item.id);
 
-  // ID를 기준으로 오름차순 정렬하는 함수
   const byId = (a, b) => idOf(a) - idOf(b);
 
-  // 작품에 저장된 메시지 목록을 가져오는 함수
   function artworkMessages(artwork) {
     return Array.isArray(artwork.messages)
       ? artwork.messages.slice()
       : [];
   }
 
-  // 작품 ID를 이용해 동일한 난수 시드를 생성하는 함수
   function seedOf(artworkId) {
     return (Number(artworkId) * 2654435761) >>> 0;
   }
 
-  // DB에 저장된 작품 JSON을 객체로 변환하는 함수
   function parseArtwork(row) {
     let data = row.artwork_data;
 
@@ -145,7 +125,6 @@
       : {};
   }
 
-  // 안전하게 HTML 요소를 생성하는 함수
   function el(tag, attrs = {}, ...children) {
     const node = document.createElement(tag);
 
@@ -180,16 +159,13 @@
     return node;
   }
 
-  // 지정한 시간만큼 기다리는 함수
   const sleep = (ms) =>
     new Promise((resolve) => setTimeout(resolve, ms));
-
 
   // =====================================================
   // 1. 하객 페이지
   // =====================================================
 
-  // 하객 메시지 작성 페이지를 초기화하는 함수
   M.initGuestPage = function () {
     const form = document.getElementById("message-form");
     const nameInput = document.getElementById("name");
@@ -214,7 +190,6 @@
       return;
     }
 
-    // 이전에 입력한 이름 불러오기
     try {
       nameInput.value =
         localStorage.getItem("momentum:name") || "";
@@ -222,18 +197,15 @@
       nameInput.value = "";
     }
 
-    // 메시지 글자 수 표시
     contentInput.addEventListener("input", () => {
       count.textContent = contentInput.value.length;
     });
 
-    // 오류 메시지를 표시하는 함수
     function showError(message) {
       error.textContent = message;
       error.hidden = !message;
     }
 
-    // 메시지 등록 처리
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
 
@@ -258,14 +230,12 @@
       submit.textContent = "보내는 중…";
 
       try {
-        // Flask API에 메시지 등록
         await api.createMessage(name, content);
 
-        // 이름 기억하기
         try {
           localStorage.setItem("momentum:name", name);
         } catch (storageError) {
-          // 저장이 안 되어도 메시지 등록은 유지
+          // 이름 저장 실패는 메시지 등록에 영향 없음
         }
 
         contentInput.value = "";
@@ -283,7 +253,6 @@
       }
     });
 
-    // 다시 작성하기
     writeAgain.addEventListener("click", () => {
       sent.hidden = true;
       form.hidden = false;
@@ -291,22 +260,21 @@
     });
   };
 
-
   // =====================================================
   // 2. 디스플레이 페이지
   // =====================================================
 
-  // 행사장 디스플레이 페이지를 초기화하는 함수
   M.initDisplayPage = function () {
-
     const params = new URLSearchParams(location.search);
-
     const artworkParam = params.get("artwork");
 
-    const shape =
-      params.get("shape") === "flower"
-        ? "flower"
-        : "tree";
+    const allowedShapes = ["tree", "flower", "heart", "star"];
+
+    const shape = allowedShapes.includes(params.get("shape"))
+      ? params.get("shape")
+      : "tree";
+
+    let selectedShape = shape;
 
     const canvas = document.getElementById("stage");
 
@@ -316,7 +284,6 @@
     }
 
     const stage = new M.Stage(canvas);
-
     stage.start();
 
     const idleOverlay = document.getElementById("idle-overlay");
@@ -333,7 +300,7 @@
     let captionTimer = null;
     let idleReturnTimer = null;
 
-    // 상태 메시지를 표시하는 함수
+    // 상태 메시지 표시
     function setStatus(message, duration = 4000) {
       statusEl.textContent = message;
 
@@ -346,7 +313,7 @@
       }
     }
 
-    // 완성 후 메시지를 순서대로 표시하는 함수
+    // 완성 후 메시지 순서대로 표시
     function startCaptions(messages) {
       clearInterval(captionTimer);
 
@@ -364,29 +331,21 @@
         setTimeout(() => {
           const message = messages[index];
 
-          captionContent.textContent =
-            message.content || "";
-
-          captionName.textContent =
-            `— ${message.name || "익명"}`;
+          captionContent.textContent = message.content || "";
+          captionName.textContent = `— ${message.name || "익명"}`;
 
           stage.setHighlight(index);
 
           caption.hidden = false;
           caption.classList.add("show");
-
         }, 400);
       }
 
       showNext();
-
-      captionTimer = setInterval(
-        showNext,
-        4500
-      );
+      captionTimer = setInterval(showNext, 4500);
     }
 
-    // 새로운 작품을 재생하기 전 화면을 초기화하는 함수
+    // 새로운 작품 재생 전 초기화
     function resetForPlay() {
       clearInterval(captionTimer);
       clearTimeout(idleReturnTimer);
@@ -395,22 +354,29 @@
       caption.classList.remove("show");
 
       doneTitle.hidden = true;
-
       idleOverlay.classList.add("hide");
     }
 
-    // 작품 모양의 이름을 반환하는 함수
+    // 작품 모양 이름
     function shapeName(value) {
-      return value === "flower" ? "꽃" : "나무";
+      const names = {
+        tree: "나무",
+        flower: "꽃",
+        heart: "하트",
+        star: "별",
+      };
+
+      return names[value] || "나무";
     }
 
-    // 저장된 작품을 실제 캔버스에 재생하는 함수
+    // 저장된 작품 재생
     function playArtwork(row, skipBurst) {
-
       const artwork = parseArtwork(row);
       const messages = artworkMessages(artwork);
 
-      const artworkShape = artwork.shape || shape;
+      const artworkShape = allowedShapes.includes(artwork.shape)
+        ? artwork.shape
+        : shape;
 
       if (!messages.length) {
         setStatus("작품에 담긴 메시지가 없어요.", 0);
@@ -429,13 +395,11 @@
           skipBurst,
 
           onComplete: () => {
-
             doneText.textContent =
               `${messages.length}개의 축하로 피어난 ${shapeName(artworkShape)}`;
 
             if (skipBurst && row.created_at) {
-              doneText.textContent +=
-                ` · ${row.created_at}`;
+              doneText.textContent += ` · ${row.created_at}`;
             }
 
             doneTitle.hidden = false;
@@ -446,15 +410,16 @@
             if (!skipBurst) {
               idleReturnTimer = setTimeout(() => {
                 clearInterval(captionTimer);
+
                 caption.hidden = true;
                 caption.classList.remove("show");
                 doneTitle.hidden = true;
 
-                // 캔버스의 작품을 지우고 대기 상태로 복귀
                 stage.resetToIdle();
 
                 idleOverlay.hidden = false;
                 idleOverlay.classList.remove("hide");
+
                 refreshMessages();
               }, 1800000);
             }
@@ -465,14 +430,11 @@
       return true;
     }
 
-
     // -----------------------------------------------------
     // 저장된 작품 다시 보기
     // -----------------------------------------------------
 
-    // 저장된 작품을 조회하고 재생하는 함수
     async function replay(which) {
-
       idleOverlay.hidden = true;
 
       try {
@@ -505,12 +467,11 @@
       }
     }
 
-    // URL에 artwork가 있으면 다시 보기 모드 실행
+    // URL에 artwork가 있으면 다시 보기 모드
     if (artworkParam) {
       replay(artworkParam);
       return;
     }
-
 
     // -----------------------------------------------------
     // 실시간 디스플레이 모드
@@ -518,9 +479,8 @@
 
     let lastTriggerId = null;
 
-    // 현재 메시지 개수와 대기 화면을 갱신하는 함수
+    // 메시지 개수와 대기 화면 갱신
     async function refreshMessages() {
-
       if (running) {
         return;
       }
@@ -529,7 +489,6 @@
         const messages = await api.getMessages();
 
         countEl.textContent = messages.length;
-
         stage.setIdleMessages(messages);
 
       } catch (error) {
@@ -539,9 +498,8 @@
       }
     }
 
-    // 새로운 버튼 실행 기록을 확인하는 함수
+    // 새로운 실행 기록 확인
     async function pollTriggers() {
-
       try {
         const events = await api.getTriggers();
 
@@ -557,7 +515,7 @@
           return;
         }
 
-        // 마지막 확인 이후 새로 발생한 성공 이벤트
+        // 마지막 확인 이후 발생한 성공 이벤트
         const freshEvents = events
           .filter(
             (event) =>
@@ -572,19 +530,18 @@
           maxId
         );
 
-        // 새 이벤트가 있으면 가장 최근 작품 재생
+        // 새로운 이벤트가 있으면 가장 최근 작품 재생
         if (freshEvents.length && !running) {
           run(freshEvents[freshEvents.length - 1]);
         }
 
       } catch (error) {
-        // 네트워크 오류가 발생하면 다음 확인 때 다시 시도
+        // 네트워크 오류는 다음 확인 때 다시 시도
       }
     }
 
-    // 버튼 실행 기록에 해당하는 작품을 찾아 재생하는 함수
+    // 실행 기록에 해당하는 작품 재생
     async function run(event) {
-
       if (running) {
         return;
       }
@@ -625,7 +582,7 @@
       }
     }
 
-    // 웹 화면 실행 요청 함수
+    // 웹 화면 실행 요청
     async function triggerWebCelebration() {
       if (running || requestInProgress) {
         return;
@@ -634,24 +591,51 @@
       requestInProgress = true;
 
       try {
-        await api.celebrate("web");
+        await api.celebrate("web", selectedShape);
         await pollTriggers();
+
       } catch (error) {
         requestInProgress = false;
         setStatus(error.message);
       }
     }
 
-    // 화면 터치 또는 클릭으로 축하 이벤트 실행
-    document.body.addEventListener(
-      "pointerdown",
-      triggerWebCelebration
-    );
+    // 화면 터치 또는 클릭으로 실행
+    // 작품 모양 선택 버튼 연결
+    const shapePicker = document.getElementById("shape-picker");
 
-    // 키보드로도 축하 이벤트 실행
+    if (shapePicker) {
+      shapePicker.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-shape]");
+
+        if (!button || !allowedShapes.includes(button.dataset.shape)) {
+          return;
+        }
+
+        selectedShape = button.dataset.shape;
+
+        shapePicker.querySelectorAll("[data-shape]").forEach((item) => {
+          const active = item === button;
+          item.classList.toggle("active", active);
+          item.setAttribute("aria-pressed", String(active));
+        });
+      });
+    }
+
+    // 화면 터치 또는 클릭으로 실행
+    document.body.addEventListener("pointerdown", (event) => {
+      if (event.target.closest("#shape-picker")) {
+        return;
+      }
+
+      triggerWebCelebration();
+    });
+
+    // 키보드 실행
     window.addEventListener("keydown", (event) => {
       if (
         (event.code === "Space" || event.code === "Enter") &&
+        !event.target.closest("#shape-picker") &&
         !running &&
         !requestInProgress
       ) {
@@ -671,21 +655,18 @@
     setInterval(pollTriggers, 1500);
   };
 
-
   // =====================================================
   // 3. 관리자 페이지
   // =====================================================
 
-  // 관리자 페이지를 초기화하는 함수
   M.initAdminPage = function () {
-
     const msgRows = document.getElementById("message-rows");
     const artList = document.getElementById("artwork-list");
     const trgRows = document.getElementById("trigger-rows");
 
     let editing = false;
 
-    // 빈 테이블 행을 생성하는 함수
+    // 빈 테이블 행 생성
     function emptyRow(columns, message) {
       return el(
         "tr",
@@ -701,9 +682,8 @@
       );
     }
 
-    // 메시지 목록을 화면에 출력하는 함수
+    // 메시지 목록 출력
     function renderMessages(messages) {
-
       document.getElementById("stat-messages").textContent =
         messages.length;
 
@@ -721,25 +701,18 @@
         .sort(byId)
         .reverse()
         .forEach((message) => {
-
           const id = idOf(message);
 
           const row = el(
             "tr",
             {},
-
             el("td", { class: "num" }, id),
-
             el("td", { class: "name" }, message.name),
-
             el("td", { class: "content" }, message.content),
-
             el("td", { class: "time" }, message.created_at || "–"),
-
             el(
               "td",
               { class: "actions" },
-
               el(
                 "button",
                 {
@@ -748,7 +721,6 @@
                 },
                 "수정"
               ),
-
               el(
                 "button",
                 {
@@ -764,9 +736,8 @@
         });
     }
 
-    // 메시지 수정 입력 화면을 표시하는 함수
+    // 메시지 수정 화면
     function startEdit(row, message) {
-
       if (editing) {
         return;
       }
@@ -787,9 +758,8 @@
 
       contentInput.value = message.content || "";
 
-      // 수정 내용을 저장하는 함수
+      // 수정 내용 저장
       async function save() {
-
         const name = nameInput.value.trim();
         const content = contentInput.value.trim();
 
@@ -806,7 +776,6 @@
           );
 
           editing = false;
-
           await loadAll();
 
         } catch (error) {
@@ -814,26 +783,20 @@
         }
       }
 
-      // 수정 취소 함수
+      // 수정 취소
       function cancel() {
         editing = false;
         loadAll();
       }
 
       row.replaceChildren(
-
         el("td", { class: "num" }, idOf(message)),
-
         el("td", {}, nameInput),
-
         el("td", {}, contentInput),
-
-        el("td", { class: "time" }, message.created_at || "–"),
-
+        el("td", {}, message.created_at || "–"),
         el(
           "td",
           { class: "actions" },
-
           el(
             "button",
             {
@@ -842,7 +805,6 @@
             },
             "저장"
           ),
-
           el(
             "button",
             {
@@ -857,9 +819,8 @@
       nameInput.focus();
     }
 
-    // 메시지를 삭제하는 함수
+    // 메시지 삭제
     async function remove(message) {
-
       const confirmed = confirm(
         `"${message.name}"님의 메시지를 삭제할까요?`
       );
@@ -870,7 +831,6 @@
 
       try {
         await api.deleteMessage(idOf(message));
-
         await loadAll();
 
       } catch (error) {
@@ -878,9 +838,8 @@
       }
     }
 
-    // 작품 목록을 화면에 출력하는 함수
+    // 작품 목록 출력
     function renderArtworks(artworks) {
-
       document.getElementById("stat-artworks").textContent =
         artworks.length;
 
@@ -902,9 +861,7 @@
         .sort(byId)
         .reverse()
         .forEach((artwork) => {
-
           const data = parseArtwork(artwork);
-
           const id = idOf(artwork);
 
           const messageCount =
@@ -913,38 +870,35 @@
               ? data.messages.length
               : 0);
 
-          const shape =
-            data.shape === "flower"
-              ? "꽃"
-              : "나무";
+          const shapeNames = {
+            tree: "나무",
+            flower: "꽃",
+            heart: "하트",
+            star: "별",
+          };
+
+          const shape = shapeNames[data.shape] || "나무";
 
           artList.append(
-
             el(
               "li",
               {},
-
               el(
                 "span",
                 { class: "art-id" },
                 `#${id}`
               ),
-
               el(
                 "span",
                 { class: "art-meta" },
-
                 `${shape} · 메시지 ${messageCount}개`,
-
                 el("br"),
-
                 el(
                   "small",
                   {},
                   artwork.created_at || ""
                 )
               ),
-
               el(
                 "a",
                 {
@@ -960,9 +914,8 @@
         });
     }
 
-    // 버튼 실행 기록을 화면에 출력하는 함수
+    // 실행 기록 출력
     function renderTriggers(events) {
-
       document.getElementById("stat-triggers").textContent =
         events.length;
 
@@ -981,15 +934,11 @@
         .reverse()
         .slice(0, 50)
         .forEach((event) => {
-
           trgRows.append(
-
             el(
               "tr",
               {},
-
               el("td", { class: "num" }, idOf(event)),
-
               el(
                 "td",
                 {},
@@ -997,11 +946,9 @@
                   ? "물리 버튼"
                   : "웹 버튼"
               ),
-
               el(
                 "td",
                 {},
-
                 el(
                   "span",
                   {
@@ -1012,7 +959,6 @@
                     : "실패"
                 )
               ),
-
               el(
                 "td",
                 {},
@@ -1020,7 +966,6 @@
                   ? `#${event.artwork_id}`
                   : "–"
               ),
-
               el(
                 "td",
                 { class: "time" },
@@ -1031,9 +976,8 @@
         });
     }
 
-    // 메시지, 작품, 실행 기록을 한 번에 새로 불러오는 함수
+    // 전체 데이터 불러오기
     async function loadAll() {
-
       if (editing) {
         return;
       }
@@ -1081,19 +1025,17 @@
       }
     }
 
-    // 웹 버튼으로 축하 이벤트를 실행하는 함수
+    // 웹 버튼으로 축하 이벤트 실행
     const triggerBtn = document.getElementById("web-trigger");
     const triggerResult = document.getElementById("trigger-result");
 
     triggerBtn.addEventListener("click", async () => {
-
       triggerBtn.disabled = true;
       triggerResult.textContent = "축하 작품을 생성하고 있어요…";
 
       try {
-
-        // 백엔드에서 작품 생성과 실행 기록 저장
-        const result = await api.celebrate("web");
+        // 관리자 페이지는 기본 모양인 나무로 실행
+        const result = await api.celebrate("web", "tree");
 
         triggerResult.textContent =
           `작품 #${result.artwork_id}이(가) 만들어졌어요. ` +
@@ -1102,14 +1044,11 @@
         await loadAll();
 
       } catch (error) {
-
         triggerResult.textContent =
           "실패: " + error.message;
 
       } finally {
-
         await sleep(1500);
-
         triggerBtn.disabled = false;
       }
     });
