@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ko">
 <head>
@@ -6,6 +7,7 @@
   <title>MOMENTUM · Display</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body class="page-display">
 
   <!-- 작품이 그려지는 캔버스 -->
@@ -13,12 +15,56 @@
 
   <!-- 대기 화면 -->
   <div id="idle-overlay" class="overlay idle-overlay">
+
     <p class="eyebrow">MOMENTUM</p>
+
     <p class="idle-count">
       <span id="message-count">0</span>
     </p>
+
     <p class="idle-label">개의 축하가 모였어요</p>
-    <p class="idle-hint">버튼을 누르면 작품이 시작됩니다</p>
+
+    <p class="idle-hint">작품 모양을 선택해 주세요</p>
+
+    <!-- 작품 모양 선택 -->
+    <div id="shape-picker" class="shape-picker">
+
+      <button
+        type="button"
+        class="shape-button active"
+        data-shape="tree"
+        aria-pressed="true">
+        🌳 나무
+      </button>
+
+      <button
+        type="button"
+        class="shape-button"
+        data-shape="flower"
+        aria-pressed="false">
+        🌸 꽃
+      </button>
+
+      <button
+        type="button"
+        class="shape-button"
+        data-shape="heart"
+        aria-pressed="false">
+        ❤️ 하트
+      </button>
+
+      <button
+        type="button"
+        class="shape-button"
+        data-shape="star"
+        aria-pressed="false">
+        ⭐ 별
+      </button>
+
+    </div>
+
+    <p class="idle-hint">화면을 터치하면 작품이 시작됩니다</p>
+
   </div>
 
   <!-- 완성 후 메시지 표시 -->
@@ -45,5 +91,7 @@
   <script>
     MOMENTUM.initDisplayPage();
   </script>
+
 </body>
 </html>
+

@@ -299,13 +299,137 @@
   // =====================================================
 
   // 나무 또는 꽃 모양을 생성하는 함수
-  function buildShape(shape, seed, count) {
+  // 다각형 내부에 메시지 위치를 배치하는 함수
+  function buildPolygonShape(rand, count, vertices) {
+    const segments = [];
 
+    // 외곽선을 순서대로 연결
+    for (let i = 0; i < vertices.length; i++) {
+      const start = vertices[i];
+      const end = vertices[(i + 1) % vertices.length];
+
+      segments.push({
+        x1: start.x,
+        y1: start.y,
+        x2: end.x,
+        y2: end.y,
+        width: 0.009,
+        depth: i,
+      });
+    }
+
+    // 다각형 내부인지 확인
+    function inside(x, y) {
+      let result = false;
+
+      for (let i = 0, j = vertices.length - 1;
+           i < vertices.length; j = i++) {
+        const a = vertices[i];
+        const b = vertices[j];
+
+        if (
+          ((a.y > y) !== (b.y > y)) &&
+          x < (b.x - a.x) * (y - a.y) /
+              (b.y - a.y) + a.x
+        ) {
+          result = !result;
+        }
+      }
+
+      return result;
+    }
+
+    const minX = Math.min(...vertices.map(p => p.x));
+    const maxX = Math.max(...vertices.map(p => p.x));
+    const minY = Math.min(...vertices.map(p => p.y));
+    const maxY = Math.max(...vertices.map(p => p.y));
+
+    const targets = [];
+    let attempts = 0;
+
+    while (targets.length < count && attempts < count * 30 + 100) {
+      attempts++;
+
+      const x = minX + rand() * (maxX - minX);
+      const y = minY + rand() * (maxY - minY);
+
+      if (inside(x, y)) {
+        targets.push({ x, y });
+      }
+    }
+
+    // 극단적인 경우에도 메시지 수를 맞춤
+    while (targets.length < count) {
+      const point = vertices[targets.length % vertices.length];
+      targets.push({ x: point.x, y: point.y });
+    }
+
+    return {
+      segments,
+      targets,
+      maxDepth: vertices.length - 1,
+    };
+  }
+
+  // 하트 모양 생성
+  function buildHeart(rand, count) {
+    const vertices = [];
+
+    for (let i = 0; i < 80; i++) {
+      const t = (i / 80) * Math.PI * 2;
+
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y =
+        13 * Math.cos(t) -
+        5 * Math.cos(2 * t) -
+        2 * Math.cos(3 * t) -
+        Math.cos(4 * t);
+
+      vertices.push({
+        x: 0.5 + x / 45,
+        y: 0.45 - y / 42,
+      });
+    }
+
+    return buildPolygonShape(rand, count, vertices);
+  }
+
+  // 별 모양 생성
+  function buildStar(rand, count) {
+    const vertices = [];
+    const cx = 0.5;
+    const cy = 0.46;
+
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i / 10) * Math.PI * 2;
+      const radius = i % 2 === 0 ? 0.34 : 0.15;
+
+      vertices.push({
+        x: cx + Math.cos(angle) * radius,
+        y: cy + Math.sin(angle) * radius,
+      });
+    }
+
+    return buildPolygonShape(rand, count, vertices);
+  }
+
+  // 작품 모양을 생성하는 함수
+  function buildShape(shape, seed, count) {
     const rand = mulberry32(seed);
 
-    return shape === "flower"
-      ? buildFlower(rand, count)
-      : buildTree(rand, count);
+    if (shape === "flower") {
+      return buildFlower(rand, count);
+    }
+
+    if (shape === "heart") {
+      return buildHeart(rand, count);
+    }
+
+    if (shape === "star") {
+      return buildStar(rand, count);
+    }
+
+    return buildTree(rand, count);
   }
 
 
@@ -448,6 +572,16 @@
       }
 
       this.idleDots.length = targetCount;
+    }
+
+    // 작품을 지우고 대기 화면으로 돌아가는 함수
+    resetToIdle() {
+      this.phase = "idle";
+      this.particles = [];
+      this.shape = null;
+      this.highlight = -1;
+      this.onComplete = null;
+      this.completed = false;
     }
 
     /*
@@ -964,3 +1098,4 @@
   M.Stage = Stage;
 
 })();
+
